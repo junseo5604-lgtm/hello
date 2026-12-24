@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="ko"><head><style>@layer robin-canvas-defaults{:where(canvas,button,button *,[role="button"],[role="button"] *,[role="slider"],[role="slider"] *,[role="switch"],[role="switch"] *,[role="tab"],[role="tab"] *,input[type="button"],input[type="submit"],input[type="reset"]){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}:where(button,[role="button"],input[type="button"],input[type="submit"],input[type="reset"]){touch-action:manipulation}input:not([type="button"]):not([type="submit"]):not([type="reset"]),textarea,[contenteditable]:not([contenteditable="false"]),[contenteditable]:not([contenteditable="false"]) *{-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}}</style><script>(function(){
+function slug(s){
+  try{return s.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu,'').replace(/\s+/g,'-');}
+  catch(e){return s.trim().toLowerCase().replace(/[^a-z0-9\s_-]/g,'').replace(/\s+/g,'-');}
+}
+function findHashTarget(hash){
+  if(!hash||hash==='#')return null;
+  var raw=hash.charAt(0)==='#'?hash.slice(1):hash;
+  var dec=raw;
+  try{dec=decodeURIComponent(raw);}catch(e){}
+  var el=document.getElementById(raw)||document.getElementById(dec);
+  if(el)return el;
+  try{
+    if(typeof CSS!=='undefined'&&CSS.escape){
+      el=document.querySelector('[name="'+CSS.escape(raw)+'"]')||
+         document.querySelector('[name="'+CSS.escape(dec)+'"]');
+    }else{
+      var named=document.getElementsByName(raw);
+      if(named&&named.length>0)return named[0];
+    }
+  }catch(e){}
+  if(el)return el;
+  var targetSlug=slug(dec);
+  if(targetSlug){
+    var headings=document.querySelectorAll('h1,h2,h3,h4,h5,h6');
+    for(var i=0;i<headings.length;i++){
+      if(slug(headings[i].textContent||'')===targetSlug)return headings[i];
+    }
+  }
+  return null;
+}
+function getInPageHash(a,href){
+  if(href.charAt(0)==='#')return href;
+  try{
+    var u=new URL(href,window.location.href);
+    if(u.hash&&u.origin===window.location.origin&&u.pathname===window.location.pathname){
+      return u.hash;
+    }
+  }catch(e){}
+  return null;
+}
+function findAnchor(target){
+  var el=target instanceof Element?target:(target&&target.parentElement?target.parentElement:null);
+  return el&&typeof el.closest==='function'?el.closest('a'):null;
+}
+function configureAnchor(a){
+  var href=a.getAttribute('href');
+  if(!href||href.trim().toLowerCase().indexOf('javascript:')===0||a.hasAttribute('download'))return;
+  if(getInPageHash(a,href)!==null)return;
+  var t=a.getAttribute('target');
+  if(!t||t.toLowerCase()!=='_blank'){a.setAttribute('target','_blank');}
+  if(!a.getAttribute('rel')){a.setAttribute('rel','noopener noreferrer');}
+}
+function configureAllAnchors(){
+  var anchors=document.querySelectorAll('a[href]');
+  for(var i=0;i<anchors.length;i++){configureAnchor(anchors[i]);}
+}
+if(document.readyState==='loading'){
+  document.addEventListener('DOMContentLoaded',configureAllAnchors,{once:true});
+}else{
+  configureAllAnchors();
+}
+document.addEventListener('click',function(event){
+  var a=findAnchor(event.target);
+  if(a)configureAnchor(a);
+},{capture:true});
+document.addEventListener('click',function(event){
+  if(event.defaultPrevented)return;
+  var a=findAnchor(event.target);
+  if(!a)return;
+  var href=a.getAttribute('href');
+  if(!href||href.trim().toLowerCase().indexOf('javascript:')===0||a.hasAttribute('download'))return;
+  var hash=getInPageHash(a,href);
+  if(hash===null)return;
+  event.preventDefault();
+  if(hash==='#'){window.scrollTo({top:0,behavior:'smooth'});return;}
+  var targetEl=findHashTarget(hash);
+  if(targetEl){targetEl.scrollIntoView({behavior:'smooth',block:'start'});}
+});
+})();</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>깜짝 선물이 도착했어요! 🎁</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --rose-primary: #f43f5e;
+      --rose-soft: #ffe4e8;
+    }
+
+    body {
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at 50% 20%, #fff8f9 0%, #ffe8ee 52%, #fff2e8 100%);
+      min-height: 100dvh;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+      color: #3f2b30;
+    }
+
+    /* Fullscreen Particle Canvas */
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    /* Stage Visibility */
+    .stage {
+      display: none;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+    }
+    .stage.active {
+      display: flex;
+      opacity: 1;
+    }
+
+    /* Tactile Gift Box Idle & Pop Animations */
+    @keyframes boxBounce {
+      0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+      20% { transform: translateY(-10px) rotate(-3deg) scale(1.03); }
+      40% { transform: translateY(0) rotate(3deg) scale(0.99); }
+      60% { transform: translateY(-5px) rotate(-2deg) scale(1.01); }
+      80% { transform: translateY(0) rotate(0deg) scale(1); }
+    }
+    .gift-idle {
+      animation: boxBounce 2.6s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+      transform-origin: bottom center;
+    }
+
+    /* Lid Pop Animation on Unbox */
+    #svg-gift-lid {
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
+      transform-origin: center center;
+    }
+    .gift-popping #svg-gift-lid {
+      transform: translateY(-65px) rotate(-18deg) scale(1.08);
+      opacity: 0;
+    }
+    #svg-gift-body {
+      transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform-origin: bottom center;
+    }
+    .gift-popping #svg-gift-body {
+      transform: scale(1.08, 0.92);
+    }
+
+    /* Sparkle Twinkle */
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.35; transform: scale(0.85); }
+      50% { opacity: 1; transform: scale(1.18); }
+    }
+    .sparkle-1 { animation: twinkle 1.8s ease-in-out infinite; transform-origin: center; }
+    .sparkle-2 { animation: twinkle 2.2s ease-in-out 0.6s infinite; transform-origin: center; }
+    .sparkle-3 { animation: twinkle 2.0s ease-in-out 1.1s infinite; transform-origin: center; }
+
+    /* Glowing Button Pulse */
+    @keyframes glowPulse {
+      0%, 100% { box-shadow: 0 10px 26px -4px rgba(244, 63, 94, 0.42), 0 0 0 0 rgba(244, 63, 94, 0.35); }
+      50% { box-shadow: 0 14px 30px -2px rgba(244, 63, 94, 0.55), 0 0 0 10px rgba(244, 63, 94, 0); }
+    }
+    .btn-glow {
+      animation: glowPulse 2.3s infinite;
+    }
+
+    /* Reveal Card Entrance */
+    @keyframes cardPopIn {
+      0% { opacity: 0; transform: translateY(22px) scale(0.94); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-card-in {
+      animation: cardPopIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Voucher Card Perforated Ticket Notches */
+    .voucher-ticket {
+      position: relative;
+      background: linear-gradient(165deg, #ffffff 0%, #fff9fa 100%);
+    }
+    .voucher-divider {
+      position: relative;
+      border-top: 2px dashed #fecdd3;
+      margin: 1.25rem 0;
+    }
+    .voucher-divider::before,
+    .voucher-divider::after {
+      content: '';
+      position: absolute;
+      top: -11px;
+      width: 20px;
+      height: 20px;
+      background: #ffe9ef;
+      border-radius: 50%;
+    }
+    .voucher-divider::before { left: -34px; }
+    .voucher-divider::after { right: -34px; }
+
+    /* Toast Transition */
+    #toast {
+      transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  </style>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.pointer-events-none{pointer-events:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.inset-0{inset:0px}.inset-4{inset:1rem}.bottom-8{bottom:2rem}.left-1\/2{left:50%}.right-4{right:1rem}.top-4{top:1rem}.z-10{z-index:10}.z-50{z-index:50}.mx-auto{margin-left:auto;margin-right:auto}.my-auto{margin-top:auto;margin-bottom:auto}.mb-1{margin-bottom:0.25rem}.mb-10{margin-bottom:2.5rem}.mb-2{margin-bottom:0.5rem}.mb-4{margin-bottom:1rem}.mb-5{margin-bottom:1.25rem}.mt-3{margin-top:0.75rem}.mt-5{margin-top:1.25rem}.block{display:block}.flex{display:flex}.inline-flex{display:inline-flex}.hidden{display:none}.h-10{height:2.5rem}.h-12{height:3rem}.h-28{height:7rem}.h-48{height:12rem}.h-8{height:2rem}.max-h-\[90dvh\]{max-height:90dvh}.max-h-full{max-height:100%}.w-10{width:2.5rem}.w-12{width:3rem}.w-28{width:7rem}.w-48{width:12rem}.w-8{width:2rem}.w-full{width:100%}.max-w-\[290px\]{max-width:290px}.max-w-\[400px\]{max-width:400px}.max-w-\[440px\]{max-width:440px}.max-w-\[90vw\]{max-width:90vw}.max-w-full{max-width:100%}.-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.translate-y-4{--tw-translate-y:1rem;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.select-none{-webkit-user-select:none;user-select:none}.select-text{-webkit-user-select:text;user-select:text}.flex-col{flex-direction:column}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.space-y-2\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.625rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.625rem * var(--tw-space-y-reverse))}.space-y-3\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.875rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.875rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-y-auto{overflow-y:auto}.break-keep{word-break:keep-all}.rounded-2xl{border-radius:1rem}.rounded-3xl{border-radius:1.5rem}.rounded-\[30px\]{border-radius:30px}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-b{border-bottom-width:1px}.border-rose-100{--tw-border-opacity:1;border-color:rgb(255 228 230 / var(--tw-border-opacity, 1))}.border-rose-200{--tw-border-opacity:1;border-color:rgb(254 205 211 / var(--tw-border-opacity, 1))}.border-rose-200\/60{border-color:rgb(254 205 211 / 0.6)}.border-rose-200\/70{border-color:rgb(254 205 211 / 0.7)}.border-rose-200\/80{border-color:rgb(254 205 211 / 0.8)}.border-rose-200\/90{border-color:rgb(254 205 211 / 0.9)}.bg-black\/50{background-color:rgb(0 0 0 / 0.5)}.bg-gray-900{--tw-bg-opacity:1;background-color:rgb(17 24 39 / var(--tw-bg-opacity, 1))}.bg-gray-900\/90{background-color:rgb(17 24 39 / 0.9)}.bg-rose-100\/90{background-color:rgb(255 228 230 / 0.9)}.bg-rose-300\/35{background-color:rgb(253 164 175 / 0.35)}.bg-rose-50{--tw-bg-opacity:1;background-color:rgb(255 241 242 / var(--tw-bg-opacity, 1))}.bg-rose-50\/30{background-color:rgb(255 241 242 / 0.3)}.bg-rose-50\/60{background-color:rgb(255 241 242 / 0.6)}.bg-rose-50\/70{background-color:rgb(255 241 242 / 0.7)}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-white\/60{background-color:rgb(255 255 255 / 0.6)}.bg-white\/70{background-color:rgb(255 255 255 / 0.7)}.bg-white\/85{background-color:rgb(255 255 255 / 0.85)}.bg-gradient-to-br{background-image:linear-gradient(to bottom right, var(--tw-gradient-stops))}.bg-gradient-to-r{background-image:linear-gradient(to right, var(--tw-gradient-stops))}.from-rose-100{--tw-gradient-from:#ffe4e6 var(--tw-gradient-from-position);--tw-gradient-to:rgb(255 228 230 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-rose-500{--tw-gradient-from:#f43f5e var(--tw-gradient-from-position);--tw-gradient-to:rgb(244 63 94 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.via-pink-50{--tw-gradient-to:rgb(253 242 248 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), #fdf2f8 var(--tw-gradient-via-position), var(--tw-gradient-to)}.via-pink-500{--tw-gradient-to:rgb(236 72 153 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), #ec4899 var(--tw-gradient-via-position), var(--tw-gradient-to)}.to-amber-50{--tw-gradient-to:#fffbeb var(--tw-gradient-to-position)}.to-pink-500{--tw-gradient-to:#ec4899 var(--tw-gradient-to-position)}.to-rose-400{--tw-gradient-to:#fb7185 var(--tw-gradient-to-position)}.object-contain{object-fit:contain}.object-cover{object-fit:cover}.p-2{padding:0.5rem}.p-3\.5{padding:0.875rem}.p-4{padding:1rem}.p-6{padding:1.5rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.px-6{padding-left:1.5rem;padding-right:1.5rem}.px-7{padding-left:1.75rem;padding-right:1.75rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.py-3\.5{padding-top:0.875rem;padding-bottom:0.875rem}.py-4{padding-top:1rem;padding-bottom:1rem}.py-8{padding-top:2rem;padding-bottom:2rem}.pb-3{padding-bottom:0.75rem}.pt-3{padding-top:0.75rem}.text-center{text-align:center}.text-2xl{font-size:1.5rem;line-height:2rem}.text-\[11px\]{font-size:11px}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:0.75rem;line-height:1rem}.font-bold{font-weight:700}.font-extrabold{font-weight:800}.font-medium{font-weight:500}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.leading-none{line-height:1}.leading-relaxed{line-height:1.625}.leading-snug{line-height:1.375}.tracking-tight{letter-spacing:-0.025em}.tracking-wide{letter-spacing:0.025em}.tracking-widest{letter-spacing:0.1em}.text-\[\#3b2329\]{--tw-text-opacity:1;color:rgb(59 35 41 / var(--tw-text-opacity, 1))}.text-\[\#3f262c\]{--tw-text-opacity:1;color:rgb(63 38 44 / var(--tw-text-opacity, 1))}.text-gray-700{--tw-text-opacity:1;color:rgb(55 65 81 / var(--tw-text-opacity, 1))}.text-gray-800{--tw-text-opacity:1;color:rgb(31 41 55 / var(--tw-text-opacity, 1))}.text-rose-400{--tw-text-opacity:1;color:rgb(251 113 133 / var(--tw-text-opacity, 1))}.text-rose-400\/80{color:rgb(251 113 133 / 0.8)}.text-rose-500{--tw-text-opacity:1;color:rgb(244 63 94 / var(--tw-text-opacity, 1))}.text-rose-500\/90{color:rgb(244 63 94 / 0.9)}.text-rose-600{--tw-text-opacity:1;color:rgb(225 29 72 / var(--tw-text-opacity, 1))}.text-rose-700{--tw-text-opacity:1;color:rgb(190 18 60 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.opacity-0{opacity:0}.opacity-75{opacity:0.75}.shadow{--tw-shadow:0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 1px 3px 0 var(--tw-shadow-color), 0 1px 2px -1px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-\[0_24px_60px_-15px_rgba\(244\2c 63\2c 94\2c 0\.26\)\]{--tw-shadow:0 24px 60px -15px rgba(244,63,94,0.26);--tw-shadow-colored:0 24px 60px -15px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-inner{--tw-shadow:inset 0 2px 4px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:inset 0 2px 4px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-md{--tw-shadow:0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 4px 6px -1px var(--tw-shadow-color), 0 2px 4px -2px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.blur-2xl{--tw-blur:blur(40px);filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.drop-shadow-\[0_18px_28px_rgba\(244\2c 63\2c 94\2c 0\.25\)\]{--tw-drop-shadow:drop-shadow(0 18px 28px rgba(244,63,94,0.25));filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.backdrop-blur-md{--tw-backdrop-blur:blur(12px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.backdrop-blur-sm{--tw-backdrop-blur:blur(4px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-colors{transition-property:color, background-color, border-color, fill, stroke, -webkit-text-decoration-color;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, -webkit-text-decoration-color;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.duration-200{transition-duration:200ms}.duration-300{transition-duration:300ms}.file\:mr-3::file-selector-button{margin-right:0.75rem}.file\:rounded-xl::file-selector-button{border-radius:0.75rem}.file\:border-0::file-selector-button{border-width:0px}.file\:bg-rose-100::file-selector-button{--tw-bg-opacity:1;background-color:rgb(255 228 230 / var(--tw-bg-opacity, 1))}.file\:px-3\.5::file-selector-button{padding-left:0.875rem;padding-right:0.875rem}.file\:py-2::file-selector-button{padding-top:0.5rem;padding-bottom:0.5rem}.file\:text-xs::file-selector-button{font-size:0.75rem;line-height:1rem}.file\:font-semibold::file-selector-button{font-weight:600}.file\:text-rose-600::file-selector-button{--tw-text-opacity:1;color:rgb(225 29 72 / var(--tw-text-opacity, 1))}.hover\:bg-gray-800:hover{--tw-bg-opacity:1;background-color:rgb(31 41 55 / var(--tw-bg-opacity, 1))}.hover\:bg-rose-100:hover{--tw-bg-opacity:1;background-color:rgb(255 228 230 / var(--tw-bg-opacity, 1))}.hover\:bg-white:hover{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.hover\:bg-white\/90:hover{background-color:rgb(255 255 255 / 0.9)}.hover\:text-rose-600:hover{--tw-text-opacity:1;color:rgb(225 29 72 / var(--tw-text-opacity, 1))}.hover\:text-rose-700:hover{--tw-text-opacity:1;color:rgb(190 18 60 / var(--tw-text-opacity, 1))}.hover\:opacity-100:hover{opacity:1}.hover\:brightness-105:hover{--tw-brightness:brightness(1.05);filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.hover\:file\:bg-rose-200::file-selector-button:hover{--tw-bg-opacity:1;background-color:rgb(254 205 211 / var(--tw-bg-opacity, 1))}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}.focus\:ring-2:focus{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)}.focus\:ring-rose-300:focus{--tw-ring-opacity:1;--tw-ring-color:rgb(253 164 175 / var(--tw-ring-opacity, 1))}.focus\:ring-rose-400:focus{--tw-ring-opacity:1;--tw-ring-color:rgb(251 113 133 / var(--tw-ring-opacity, 1))}.active\:scale-\[0\.97\]:active{--tw-scale-x:0.97;--tw-scale-y:0.97;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.active\:scale-\[0\.98\]:active{--tw-scale-x:0.98;--tw-scale-y:0.98;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.group:hover .group-hover\:bg-rose-400\/45{background-color:rgb(251 113 133 / 0.45)}@media (min-width: 640px){.sm\:h-52{height:13rem}.sm\:w-52{width:13rem}.sm\:p-6{padding:1.5rem}.sm\:p-7{padding:1.75rem}.sm\:text-2xl{font-size:1.5rem;line-height:2rem}.sm\:text-\[15px\]{font-size:15px}.sm\:text-\[27px\]{font-size:27px}.sm\:text-lg{font-size:1.125rem;line-height:1.75rem}.sm\:text-sm{font-size:0.875rem;line-height:1.25rem}}</style></head>
+<body class="relative flex items-center justify-center p-4 sm:p-6 select-none">
+
+  <!-- Ambient Petals & Confetti Canvas -->
+  <canvas id="fx-canvas" width="408" height="750"></canvas>
+
+  <!-- Discreet Editor Button (Hidden in exported standalone file) -->
+  
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-full bg-gray-900/90 text-white text-xs sm:text-sm font-medium shadow-xl opacity-0 pointer-events-none translate-y-4 text-center max-w-[90vw]">
+    알림 메시지
+  </div>
+
+  <!-- Main Mobile Card Container -->
+  <main class="relative z-10 w-full max-w-[400px] mx-auto my-auto">
+
+    <!-- ==================== STAGE 1: GIFT UNBOXING INTRO ==================== -->
+    <section id="stage-1" class="stage active flex-col items-center justify-center text-center py-8 px-3">
+      <!-- Top Prompt Badge -->
+      <div class="mb-4 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white/85 border border-rose-200/80 text-rose-500 text-xs font-bold tracking-wide shadow-sm">
+        <span>✨</span>
+        <span>SPECIAL GIFT FOR YOU</span>
+      </div>
+
+      <!-- Editable Intro Heading -->
+      <h1 id="display-intro-prompt" class="text-2xl sm:text-[27px] font-extrabold text-[#3f262c] tracking-tight leading-snug mb-2 break-keep">우정이를 위한 🎁</h1>
+      <p class="text-sm text-rose-400 font-medium mb-10">
+        상자를 터치해서 선물을 열어보세요
+      </p>
+
+      <!-- Interactive 3D-Styled SVG Gift Box -->
+      <div id="gift-trigger" role="button" tabindex="0" aria-label="선물 상자 열기" class="relative cursor-pointer mb-10 group focus:outline-none">
+        <!-- Soft Glow Behind Box -->
+        <div class="absolute inset-4 rounded-full bg-rose-300/35 blur-2xl group-hover:bg-rose-400/45 transition-all duration-300"></div>
+
+        <div id="gift-box-anim" class="gift-idle relative">
+          <svg width="196" height="196" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg" class="drop-shadow-[0_18px_28px_rgba(244,63,94,0.25)]">
+            <!-- Sparkles -->
+            <g class="sparkle-1">
+              <path d="M24 44L27 52L35 55L27 58L24 66L21 58L13 55L21 52L24 44Z" fill="#FBBF24"></path>
+            </g>
+            <g class="sparkle-2">
+              <path d="M156 36L158.5 42.5L165 45L158.5 47.5L156 54L153.5 47.5L147 45L153.5 42.5L156 36Z" fill="#FB7185"></path>
+            </g>
+            <g class="sparkle-3">
+              <circle cx="152" cy="115" r="4" fill="#F472B6"></circle>
+              <circle cx="28" cy="118" r="3.5" fill="#FBBF24"></circle>
+            </g>
+
+            <!-- Box Base Group -->
+            <g id="svg-gift-body">
+              <!-- Base Shadow -->
+              <ellipse cx="90" cy="158" rx="54" ry="9" fill="#FDA4AF" fill-opacity="0.45"></ellipse>
+              <!-- Box Body -->
+              <rect x="38" y="80" width="104" height="74" rx="14" fill="url(#boxBodyGrad)" stroke="#FB7185" stroke-width="3"></rect>
+              <!-- Vertical Ribbon on Body -->
+              <rect x="78" y="80" width="24" height="74" fill="url(#ribbonGrad)"></rect>
+              <!-- Cute Heart Tag on Box -->
+              <circle cx="118" cy="118" r="11" fill="#FFF1F2" stroke="#FDA4AF" stroke-width="1.5"></circle>
+              <path d="M118 123.2C118 123.2 112.5 119.6 112.5 116.1C112.5 114.4 113.8 113.2 115.4 113.2C116.4 113.2 117.4 113.8 118 114.6C118.6 113.8 119.6 113.2 120.6 113.2C122.2 113.2 123.5 114.4 123.5 116.1C123.5 119.6 118 123.2 118 123.2Z" fill="#F43F5E"></path>
+            </g>
+
+            <!-- Box Lid & Bow Group (Pops off on click) -->
+            <g id="svg-gift-lid">
+              <!-- Left Ribbon Loop -->
+              <path d="M88 56C88 56 60 24 44 37C28 50 58 63 88 56Z" fill="url(#ribbonGrad)" stroke="#E11D48" stroke-width="2.5" stroke-linejoin="round"></path>
+              <!-- Right Ribbon Loop -->
+              <path d="M92 56C92 56 120 24 136 37C152 50 122 63 92 56Z" fill="url(#ribbonGrad)" stroke="#E11D48" stroke-width="2.5" stroke-linejoin="round"></path>
+              <!-- Ribbon Tails -->
+              <path d="M84 55L70 66" stroke="#E11D48" stroke-width="5" stroke-linecap="round"></path>
+              <path d="M96 55L110 66" stroke="#E11D48" stroke-width="5" stroke-linecap="round"></path>
+              <!-- Lid Box -->
+              <rect x="30" y="56" width="120" height="28" rx="10" fill="url(#boxLidGrad)" stroke="#FB7185" stroke-width="3"></rect>
+              <!-- Lid Center Ribbon -->
+              <rect x="78" y="56" width="24" height="28" fill="url(#ribbonGrad)"></rect>
+              <!-- Bow Center Knot -->
+              <rect x="81" y="47" width="18" height="14" rx="7" fill="#E11D48"></rect>
+            </g>
+
+            <defs>
+              <linearGradient id="boxBodyGrad" x1="90" y1="80" x2="90" y2="154" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FFF1F3"></stop>
+                <stop offset="1" stop-color="#FFE0E6"></stop>
+              </linearGradient>
+              <linearGradient id="boxLidGrad" x1="90" y1="56" x2="90" y2="84" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FFF7F8"></stop>
+                <stop offset="1" stop-color="#FFD6DF"></stop>
+              </linearGradient>
+              <linearGradient id="ribbonGrad" x1="90" y1="30" x2="90" y2="154" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FB7185"></stop>
+                <stop offset="1" stop-color="#E11D48"></stop>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Primary Unboxing Button -->
+      <button id="unbox-btn" type="button" class="btn-glow w-full max-w-[290px] py-4 px-7 rounded-2xl bg-gradient-to-r from-rose-500 via-pink-500 to-rose-400 hover:brightness-105 active:scale-[0.97] text-white font-bold text-base tracking-wide transition-all duration-200 flex items-center justify-center gap-2">
+        <span>선물 상자 열기</span>
+        <span class="text-lg">🎁</span>
+      </button>
+    </section>
+
+    <!-- ==================== STAGE 2: VOUCHER / LINK REVEAL ==================== -->
+    <section id="stage-2" class="stage flex-col items-center w-full py-4">
+      <div class="voucher-ticket animate-card-in w-full rounded-[30px] p-6 sm:p-7 shadow-[0_24px_60px_-15px_rgba(244,63,94,0.26)] border border-rose-200/90 text-center overflow-hidden">
+
+        <!-- Category Badge -->
+        <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-rose-100/90 text-rose-600 text-[11px] font-extrabold tracking-widest uppercase mb-5">
+          <span>🎉</span>
+          <span>SURPRISE GIFT</span>
+        </div>
+
+        <!-- Product Image or Cute Gift Illustration -->
+        <div class="mb-5 flex justify-center">
+          <!-- Custom Uploaded / URL Image -->
+          <div id="gift-image-wrap" class="hidden w-full">
+            <div class="relative mx-auto w-48 h-48 sm:w-52 sm:h-52 rounded-2xl overflow-hidden bg-rose-50/70 border border-rose-100 shadow-sm flex items-center justify-center p-2">
+              <img id="display-gift-image" src="" alt="선물 이미지" class="max-w-full max-h-full object-contain rounded-xl" onerror="this.parentElement.parentElement.classList.add('hidden'); document.getElementById('gift-default-illust').classList.remove('hidden');">
+            </div>
+          </div>
+
+          <!-- Default Cute Gift Voucher Illustration -->
+          <div id="gift-default-illust" class="w-28 h-28 rounded-3xl bg-gradient-to-br from-rose-100 via-pink-50 to-amber-50 border border-rose-200/70 shadow-inner flex items-center justify-center">
+            <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="10" y="24" width="44" height="28" rx="6" fill="#FFE4E6" stroke="#F43F5E" stroke-width="2.5"></rect>
+              <rect x="7" y="16" width="50" height="10" rx="4" fill="#FECDD3" stroke="#F43F5E" stroke-width="2.5"></rect>
+              <rect x="28" y="16" width="8" height="36" fill="#FB7185"></rect>
+              <path d="M32 16C32 16 22 6 17 10C12 14 22 18 32 16Z" fill="#FB7185" stroke="#E11D48" stroke-width="2"></path>
+              <path d="M32 16C32 16 42 6 47 10C52 14 42 18 32 16Z" fill="#FB7185" stroke="#E11D48" stroke-width="2"></path>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Gift Name -->
+        <h2 id="display-gift-title" class="text-xl sm:text-2xl font-extrabold text-[#3b2329] tracking-tight mb-2 break-keep">내 마음.</h2>
+
+        <!-- Short 1-Line Caption -->
+        <p id="display-gift-caption" class="text-sm sm:text-[15px] text-rose-500/90 font-medium leading-relaxed break-keep px-2">메리크리스마스❤️</p>
+
+        <!-- Ticket Perforation Divider -->
+        <div class="voucher-divider"></div>
+
+        <!-- External Gift Link CTA Button -->
+        <a id="gift-link-btn" href="https://naver.me/FQuJJ9FB" target="_blank" rel="noopener noreferrer" class="btn-glow w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-rose-500 via-pink-500 to-rose-400 hover:brightness-105 active:scale-[0.98] text-white font-bold text-base shadow-lg transition-all duration-200 flex items-center justify-center gap-2 select-none">
+          <span id="display-cta-label">선물 확인하러 가기 🎁</span>
+        </a>
+
+        <p class="mt-3 text-[11px] text-rose-400/80">
+          버튼을 누르면 선물 페이지로 바로 이동해요
+        </p>
+      </div>
+
+      <!-- Replay Button -->
+      <button id="replay-btn" type="button" class="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-rose-400 hover:text-rose-600 py-2 px-4 rounded-full bg-white/60 hover:bg-white/90 border border-rose-200/60 transition-all">
+        <span>🔄</span>
+        <span>다시 열어보기</span>
+      </button>
+    </section>
+
+  </main>
+
+  <!-- ==================== CUSTOMIZATION & HTML EXPORT MODAL ==================== -->
+  <div id="edit-modal" class="fixed inset-0 z-50 items-center justify-center bg-black/50 backdrop-blur-sm p-4 select-text hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="w-full max-w-[440px] max-h-[90dvh] overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl border border-rose-100">
+      <div class="flex items-center justify-between mb-4 pb-3 border-b border-rose-100">
+        <h3 id="modal-title" class="font-bold text-base sm:text-lg text-[#3b2329] flex items-center gap-2">
+          <span>🎁</span>
+          <span>기프티콘 &amp; 선물 링크 설정</span>
+        </h3>
+        <button id="close-edit-btn" type="button" class="w-8 h-8 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-500 flex items-center justify-center text-sm font-bold transition-colors" aria-label="닫기">
+          ✕
+        </button>
+      </div>
+
+      <form id="edit-form" class="space-y-3.5 text-sm">
+        <div>
+          <label for="input-intro" class="block font-semibold text-gray-700 mb-1 text-xs">상단 안내 문구</label>
+          <input id="input-intro" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-300 bg-rose-50/30" placeholder="깜짝 선물이 도착했어요!">
+        </div>
+
+        <div>
+          <label for="input-title" class="block font-semibold text-gray-700 mb-1 text-xs">선물 이름</label>
+          <input id="input-title" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-300 bg-rose-50/30" placeholder="예: 스타벅스 디저트 세트 기프티콘">
+        </div>
+
+        <div>
+          <label for="input-caption" class="block font-semibold text-gray-700 mb-1 text-xs">짧은 한 줄 멘트</label>
+          <input id="input-caption" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-300 bg-rose-50/30" placeholder="예: 맛있게 먹고 오늘도 행복한 하루 보내! 💕">
+        </div>
+
+        <!-- External Gift Link Input -->
+        <div class="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200/80 space-y-2">
+          <label for="input-url" class="block font-bold text-rose-700 text-xs flex items-center gap-1">
+            <span>🔗</span>
+            <span>선물 연결 링크 URL (필수)</span>
+          </label>
+          <input id="input-url" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-400 bg-white text-gray-800" placeholder="https:// (카톡 선물하기, 구글드라이브 기프티콘 링크 등)">
+          <p class="text-[11px] text-rose-500/90 leading-relaxed">
+            💡 기프티콘 이미지는 구글 드라이브·네이버 MYBOX에 올린 뒤 <b>'링크가 있는 모든 사용자 보기'</b> 공유 링크를 붙여넣으면 편리해요!
+          </p>
+        </div>
+
+        <div>
+          <label for="input-cta" class="block font-semibold text-gray-700 mb-1 text-xs">버튼 문구</label>
+          <input id="input-cta" type="text" class="w-full px-3.5 py-2.5 rounded-xl border border-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-300 bg-rose-50/30" placeholder="예: 기프티콘 받기 🎁">
+        </div>
+
+        <!-- Optional Thumbnail Image URL or File Upload -->
+        <div class="space-y-2">
+          <label class="block font-semibold text-gray-700 text-xs">선물 대표 이미지 (선택)</label>
+          <input id="input-image-url" type="text" class="w-full px-3.5 py-2 rounded-xl border border-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-300 bg-rose-50/30 text-xs" placeholder="이미지 주소(https://...) 직접 입력 또는 아래 파일 선택">
+          <input id="input-image-file" type="file" accept="image/*" class="w-full text-xs text-rose-500 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-rose-100 file:text-rose-600 hover:file:bg-rose-200 cursor-pointer">
+          <div id="edit-image-preview-wrap" class="hidden flex items-center justify-between bg-rose-50/60 p-2 rounded-xl border border-rose-100">
+            <img id="edit-image-preview" src="" alt="미리보기" class="h-12 w-12 object-cover rounded-lg bg-white">
+            <button id="remove-image-btn" type="button" class="text-xs text-rose-500 hover:text-rose-700 font-semibold px-2.5 py-1">
+              이미지 제거
+            </button>
+          </div>
+        </div>
+
+        <!-- Save & Preview + Standalone Export Buttons -->
+        <div class="pt-3 space-y-2.5">
+          <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-105 text-white font-bold shadow-md transition-all">
+            적용하고 미리보기
+          </button>
+
+          <button id="export-html-btn" type="button" class="w-full py-3 rounded-xl bg-gray-900 hover:bg-gray-800 text-white font-semibold text-xs sm:text-sm shadow flex items-center justify-center gap-2 transition-all">
+            <span>📥</span>
+            <span>완성된 웹페이지 저장 (.html) — 수정 버튼 숨김</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT ==================== -->
+  <script id="app-config-script">
+    window.__SURPRISE_CONFIG__ = {
+  "exported": true,
+  "introPrompt": "우정이를 위한 🎁",
+  "giftTitle": "내 마음.",
+  "giftCaption": "메리크리스마스❤️",
+  "giftUrl": "https://naver.me/FQuJJ9FB",
+  "ctaLabel": "선물 확인하러 가기 🎁",
+  "giftImage": ""
+};
+  </script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'qr_surprise_link_unbox_v2';
+      const baseConfig = window.__SURPRISE_CONFIG__ || {};
+      let currentData = { ...baseConfig };
+      let uploadedImageBase64 = '';
+
+      // Load local edits only when not running as a locked exported file
+      if (!baseConfig.exported) {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            currentData = { ...currentData, ...JSON.parse(saved) };
+          }
+        } catch (e) {
+          // Ignore storage errors
+        }
+      }
+
+      // DOM References
+      const stage1 = document.getElementById('stage-1');
+      const stage2 = document.getElementById('stage-2');
+      const giftTrigger = document.getElementById('gift-trigger');
+      const giftBoxAnim = document.getElementById('gift-box-anim');
+      const unboxBtn = document.getElementById('unbox-btn');
+      const replayBtn = document.getElementById('replay-btn');
+      const toastEl = document.getElementById('toast');
+
+      const displayIntroPrompt = document.getElementById('display-intro-prompt');
+      const displayGiftTitle = document.getElementById('display-gift-title');
+      const displayGiftCaption = document.getElementById('display-gift-caption');
+      const displayCtaLabel = document.getElementById('display-cta-label');
+      const giftLinkBtn = document.getElementById('gift-link-btn');
+      const giftImageWrap = document.getElementById('gift-image-wrap');
+      const displayGiftImage = document.getElementById('display-gift-image');
+      const giftDefaultIllust = document.getElementById('gift-default-illust');
+
+      // Editor Modal References
+      const openEditBtn = document.getElementById('open-edit-btn');
+      const editModal = document.getElementById('edit-modal');
+      const closeEditBtn = document.getElementById('close-edit-btn');
+      const editForm = document.getElementById('edit-form');
+      const inputIntro = document.getElementById('input-intro');
+      const inputTitle = document.getElementById('input-title');
+      const inputCaption = document.getElementById('input-caption');
+      const inputUrl = document.getElementById('input-url');
+      const inputCta = document.getElementById('input-cta');
+      const inputImageUrl = document.getElementById('input-image-url');
+      const inputImageFile = document.getElementById('input-image-file');
+      const editImagePreviewWrap = document.getElementById('edit-image-preview-wrap');
+      const editImagePreview = document.getElementById('edit-image-preview');
+      const removeImageBtn = document.getElementById('remove-image-btn');
+      const exportHtmlBtn = document.getElementById('export-html-btn');
+
+      // Hide edit button if exported for girlfriend
+      if (baseConfig.exported && openEditBtn) {
+        openEditBtn.style.display = 'none';
+      }
+
+      // Normalize URL helper
+      function normalizeUrl(raw) {
+        const trimmed = (raw || '').trim();
+        if (!trimmed) return '';
+        if (/^https?:\/\//i.test(trimmed) || /^kakaotalk:\/\//i.test(trimmed)) {
+          return trimmed;
+        }
+        return 'https://' + trimmed;
+      }
+
+      // Render UI from currentData
+      function renderContent() {
+        displayIntroPrompt.textContent = currentData.introPrompt || '깜짝 선물이 도착했어요!';
+        displayGiftTitle.textContent = currentData.giftTitle || '달콤한 디저트 & 커피 기프티콘';
+        displayGiftCaption.textContent = currentData.giftCaption || '맛있게 먹고 오늘도 행복한 하루 보내! 💕';
+        displayCtaLabel.textContent = currentData.ctaLabel || '선물 확인하러 가기 🎁';
+
+        const validUrl = normalizeUrl(currentData.giftUrl);
+        giftLinkBtn.href = validUrl || '#';
+
+        if (currentData.giftImage) {
+          displayGiftImage.src = currentData.giftImage;
+          giftImageWrap.classList.remove('hidden');
+          giftDefaultIllust.classList.add('hidden');
+        } else {
+          displayGiftImage.src = '';
+          giftImageWrap.classList.add('hidden');
+          giftDefaultIllust.classList.remove('hidden');
+        }
+      }
+
+      // Toast Notification
+      let toastTimer = null;
+      function showToast(message) {
+        toastEl.textContent = message;
+        toastEl.classList.remove('opacity-0', 'translate-y-4');
+        toastEl.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove('opacity-100', 'translate-y-0');
+          toastEl.classList.add('opacity-0', 'translate-y-4');
+        }, 2600);
+      }
+
+      // Stage Switcher
+      function showStage(target) {
+        [stage1, stage2].forEach((s) => s.classList.remove('active'));
+        target.classList.add('active');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      // ==================== UNBOXING INTERACTION ====================
+      let isUnboxing = false;
+      function triggerUnbox() {
+        if (isUnboxing) return;
+        isUnboxing = true;
+
+        giftBoxAnim.classList.remove('gift-idle');
+        giftBoxAnim.classList.add('gift-popping');
+
+        const cx = window.innerWidth / 2;
+        const cy = window.innerHeight * 0.44;
+        burstParticles(cx, cy, 85, 'celebration');
+
+        setTimeout(() => {
+          showStage(stage2);
+          burstParticles(cx * 0.65, cy * 0.75, 28, 'hearts');
+          burstParticles(cx * 1.35, cy * 0.75, 28, 'hearts');
+          isUnboxing = false;
+        }, 560);
+      }
+
+      giftTrigger.addEventListener('click', triggerUnbox);
+      giftTrigger.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          triggerUnbox();
+        }
+      });
+      unboxBtn.addEventListener('click', triggerUnbox);
+
+      // Handle Gift Link CTA Click
+      giftLinkBtn.addEventListener('click', (e) => {
+        const validUrl = normalizeUrl(currentData.giftUrl);
+        if (!validUrl) {
+          e.preventDefault();
+          showToast('우측 상단 ✏️ 버튼을 눌러 연결할 기프티콘/선물 링크를 입력해주세요!');
+          return;
+        }
+        burstParticles(window.innerWidth / 2, window.innerHeight * 0.6, 30, 'hearts');
+      });
+
+      // Replay Unboxing
+      replayBtn.addEventListener('click', () => {
+        giftBoxAnim.classList.remove('gift-popping');
+        giftBoxAnim.classList.add('gift-idle');
+        showStage(stage1);
+      });
+
+      // ==================== CUSTOMIZATION & EXPORT ====================
+      function openEditor() {
+        inputIntro.value = currentData.introPrompt || '';
+        inputTitle.value = currentData.giftTitle || '';
+        inputCaption.value = currentData.giftCaption || '';
+        inputUrl.value = currentData.giftUrl || '';
+        inputCta.value = currentData.ctaLabel || '';
+        inputImageFile.value = '';
+
+        if (currentData.giftImage && currentData.giftImage.startsWith('data:')) {
+          uploadedImageBase64 = currentData.giftImage;
+          inputImageUrl.value = '';
+        } else {
+          uploadedImageBase64 = '';
+          inputImageUrl.value = currentData.giftImage || '';
+        }
+
+        updateEditorImagePreview();
+        editModal.classList.remove('hidden');
+        editModal.classList.add('flex');
+      }
+
+      function closeEditor() {
+        editModal.classList.add('hidden');
+        editModal.classList.remove('flex');
+      }
+
+      function updateEditorImagePreview() {
+        const previewSrc = uploadedImageBase64 || inputImageUrl.value.trim();
+        if (previewSrc) {
+          editImagePreview.src = previewSrc;
+          editImagePreviewWrap.classList.remove('hidden');
+        } else {
+          editImagePreview.src = '';
+          editImagePreviewWrap.classList.add('hidden');
+        }
+      }
+
+      if (openEditBtn) {
+        openEditBtn.addEventListener('click', openEditor);
+      }
+      closeEditBtn.addEventListener('click', closeEditor);
+      editModal.addEventListener('click', (e) => {
+        if (e.target === editModal) closeEditor();
+      });
+
+      inputImageUrl.addEventListener('input', () => {
+        if (inputImageUrl.value.trim()) {
+          uploadedImageBase64 = '';
+          inputImageFile.value = '';
+        }
+        updateEditorImagePreview();
+      });
+
+      inputImageFile.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          uploadedImageBase64 = ev.target.result;
+          inputImageUrl.value = '';
+          updateEditorImagePreview();
+        };
+        reader.readAsDataURL(file);
+      });
+
+      removeImageBtn.addEventListener('click', () => {
+        uploadedImageBase64 = '';
+        inputImageUrl.value = '';
+        inputImageFile.value = '';
+        updateEditorImagePreview();
+      });
+
+      function collectFormValues() {
+        const chosenImage = uploadedImageBase64 || inputImageUrl.value.trim();
+        return {
+          introPrompt: inputIntro.value.trim() || '깜짝 선물이 도착했어요!',
+          giftTitle: inputTitle.value.trim() || '달콤한 디저트 & 커피 기프티콘',
+          giftCaption: inputCaption.value.trim() || '맛있게 먹고 오늘도 행복한 하루 보내! 💕',
+          giftUrl: normalizeUrl(inputUrl.value),
+          ctaLabel: inputCta.value.trim() || '선물 확인하러 가기 🎁',
+          giftImage: chosenImage
+        };
+      }
+
+      editForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        currentData = { ...currentData, ...collectFormValues() };
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(currentData));
+        } catch (err) {
+          // Ignore quota errors
+        }
+        renderContent();
+        closeEditor();
+        showToast('선물 설정이 저장되었어요! 상자를 열어 테스트해보세요 🎁');
+      });
+
+      // Download Clean Standalone HTML (Edit button locked/hidden)
+      exportHtmlBtn.addEventListener('click', () => {
+        const exportValues = collectFormValues();
+        if (!exportValues.giftUrl) {
+          showToast('선물 연결 링크 URL을 먼저 입력한 뒤 저장해주세요 🔗');
+          inputUrl.focus();
+          return;
+        }
+
+        currentData = { ...currentData, ...exportValues };
+        renderContent();
+
+        const exportPayload = {
+          exported: true,
+          ...exportValues
+        };
+
+        // Clone current document source cleanly and bake in config
+        const docClone = document.documentElement.cloneNode(true);
+        const cloneStage1 = docClone.querySelector('#stage-1');
+        const cloneStage2 = docClone.querySelector('#stage-2');
+        const cloneEditModal = docClone.querySelector('#edit-modal');
+        const cloneEditBtn = docClone.querySelector('#open-edit-btn');
+        const cloneGiftAnim = docClone.querySelector('#gift-box-anim');
+        const cloneConfigScript = docClone.querySelector('#app-config-script');
+
+        if (cloneStage1) cloneStage1.className = 'stage active flex-col items-center justify-center text-center py-8 px-3';
+        if (cloneStage2) cloneStage2.className = 'stage flex-col items-center w-full py-4';
+        if (cloneEditModal) {
+          cloneEditModal.classList.add('hidden');
+          cloneEditModal.classList.remove('flex');
+        }
+        if (cloneEditBtn) cloneEditBtn.remove();
+        if (cloneGiftAnim) {
+          cloneGiftAnim.classList.remove('gift-popping');
+          cloneGiftAnim.classList.add('gift-idle');
+        }
+        if (cloneConfigScript) {
+          cloneConfigScript.textContent =
+            '\n    window.__SURPRISE_CONFIG__ = ' +
+            JSON.stringify(exportPayload, null, 2) +
+            ';\n  ';
+        }
+
+        const finalHtml = '<!DOCTYPE html>\n' + docClone.outerHTML;
+        const blob = new Blob([finalHtml], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'index.html';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        closeEditor();
+        showToast('완성된 index.html 파일이 다운로드되었어요! 🎉');
+      });
+
+      // ==================== CANVAS PARTICLES & CONFETTI ====================
+      const canvas = document.getElementById('fx-canvas');
+      const ctx = canvas.getContext('2d');
+      let width = 0;
+      let height = 0;
+
+      function resizeCanvas() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      const ambientList = [];
+      const AMBIENT_COLORS = ['#fda4af', '#fbcfe8', '#fecdd3', '#fde68a', '#f9a8d4'];
+
+      function createAmbient(randomY) {
+        return {
+          x: Math.random() * width,
+          y: randomY ? Math.random() * height : -20,
+          size: 6 + Math.random() * 7,
+          vy: 0.4 + Math.random() * 0.65,
+          vx: (Math.random() - 0.5) * 0.45,
+          angle: Math.random() * Math.PI * 2,
+          spin: (Math.random() - 0.5) * 0.02,
+          alpha: 0.3 + Math.random() * 0.38,
+          color: AMBIENT_COLORS[Math.floor(Math.random() * AMBIENT_COLORS.length)],
+          heart: Math.random() > 0.5
+        };
+      }
+
+      for (let i = 0; i < 20; i++) {
+        ambientList.push(createAmbient(true));
+      }
+
+      const bursts = [];
+      const BURST_COLORS = ['#f43f5e', '#fb7185', '#ec4899', '#fbbf24', '#f472b6', '#a855f7', '#ffffff'];
+
+      function burstParticles(x, y, count, mode) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = (mode === 'celebration' ? 3.5 : 2) + Math.random() * (mode === 'celebration' ? 9.5 : 5.5);
+          bursts.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - (mode === 'celebration' ? 4.5 : 3),
+            gravity: 0.17,
+            drag: 0.985,
+            size: mode === 'hearts' ? 10 + Math.random() * 9 : 6 + Math.random() * 7,
+            rot: Math.random() * Math.PI * 2,
+            spin: (Math.random() - 0.5) * 0.22,
+            alpha: 1,
+            decay: 0.011 + Math.random() * 0.011,
+            color: BURST_COLORS[Math.floor(Math.random() * BURST_COLORS.length)],
+            heart: mode === 'hearts' ? true : Math.random() > 0.45
+          });
+        }
+      }
+
+      function drawHeart(c, s) {
+        c.beginPath();
+        const t = s * 0.3;
+        c.moveTo(0, t);
+        c.bezierCurveTo(0, 0, -s / 2, 0, -s / 2, t);
+        c.bezierCurveTo(-s / 2, (s + t) / 2, 0, (s + t) / 1.2, 0, s);
+        c.bezierCurveTo(0, (s + t) / 1.2, s / 2, (s + t) / 2, s / 2, t);
+        c.bezierCurveTo(s / 2, 0, 0, 0, 0, t);
+        c.closePath();
+        c.fill();
+      }
+
+      function animate() {
+        ctx.clearRect(0, 0, width, height);
+
+        for (let i = 0; i < ambientList.length; i++) {
+          const p = ambientList[i];
+          p.y += p.vy;
+          p.x += p.vx + Math.sin(p.angle) * 0.3;
+          p.angle += p.spin;
+          if (p.y > height + 20) ambientList[i] = createAmbient(false);
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          ctx.globalAlpha = p.alpha;
+          ctx.fillStyle = p.color;
+          if (p.heart) {
+            drawHeart(ctx, p.size);
+          } else {
+            ctx.beginPath();
+            ctx.ellipse(0, 0, p.size * 0.55, p.size * 0.32, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        for (let i = bursts.length - 1; i >= 0; i--) {
+          const b = bursts[i];
+          b.vx *= b.drag;
+          b.vy *= b.drag;
+          b.vy += b.gravity;
+          b.x += b.vx;
+          b.y += b.vy;
+          b.rot += b.spin;
+          b.alpha -= b.decay;
+
+          if (b.alpha <= 0) {
+            bursts.splice(i, 1);
+            continue;
+          }
+
+          ctx.save();
+          ctx.translate(b.x, b.y);
+          ctx.rotate(b.rot);
+          ctx.globalAlpha = Math.max(0, b.alpha);
+          ctx.fillStyle = b.color;
+          if (b.heart) {
+            drawHeart(ctx, b.size);
+          } else {
+            ctx.fillRect(-b.size / 2, -b.size / 4, b.size, b.size / 2);
+          }
+          ctx.restore();
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      window.onload = function () {
+        renderContent();
+        animate();
+      };
+    })();
+  </script>
+
+</body></html>
